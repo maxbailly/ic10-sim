@@ -415,4 +415,17 @@ mod tests {
         assert_eq!(line.get_char_true_pos_at(1), Some(4));
         assert_eq!(line.get_char_true_pos_at(2), None);
     }
+
+    #[test]
+    #[ignore = "Make this test pass"]
+    // TODO: Fix this test
+    fn mutli_grapheme_chars() {
+        let base = "y̆es";
+        let line = Line::try_from(base).expect("valid line");
+
+        assert_eq!(line.get_char_true_pos_at(0), Some(0));
+        assert_eq!(line.get_char_true_pos_at(1), Some(3));
+        assert_eq!(line.get_char_true_pos_at(2), Some(4));
+        assert_eq!(line.get_char_true_pos_at(2), None);
+    }
 }
