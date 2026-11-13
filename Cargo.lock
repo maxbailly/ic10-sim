@@ -471,6 +471,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ic10-sim-ast"
+version = "0.0.1"
+dependencies = [
+ "ic10-sim-program",
+]
+
+[[package]]
 name = "ic10-sim-chip"
 version = "0.0.1"
 

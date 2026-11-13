@@ -1,0 +1,7 @@
+[package]
+name = "ic10-sim-ast"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ic10-sim-program = { path = "../ic10-sim-program" }
