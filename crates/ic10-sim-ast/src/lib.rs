@@ -4,6 +4,8 @@ use std::range::Range;
 
 /// Comment character.
 const COMMENT_CHAR: char = '#';
+/// Hexadecimal constant prefix.
+const HEX_CONSTANT_PREFIX: char = '$';
 
 /* ---------- */
 
@@ -31,7 +33,7 @@ pub fn parse_tokens<'a>(s: &'a str) -> Vec<Token<'a>> {
             span.start = pos;
             span.end = s.len();
             tokens.push(Token::new_comment(span));
-            break;
+            return tokens;
         }
 
         if whitespace && !c.is_whitespace() {
@@ -45,26 +47,66 @@ pub fn parse_tokens<'a>(s: &'a str) -> Vec<Token<'a>> {
         }
     }
 
+    if !whitespace {
+        span.end = s.len();
+        tokens.push(Token::new(&s[span.into_range()], span));
+    }
+
     tokens
 }
 
 /* ---------- */
 
-#[derive(Debug, PartialEq, Eq)]
+/// Enumeration of valid token type represented by their string and their span in some program's line.
+#[derive(Debug, PartialEq)]
 pub enum Token<'a> {
+    /// A numerical constant.
+    ///
+    /// Its value can hold a f64 value.
+    Constant { value: f64, span: Span },
+    /// A comment.
     Comment { span: Span },
+    /// Some unknown token.
     Unknown { value: &'a str, span: Span },
+    // TODO: register
+    // TODO: label
+    // TODO: device
+    // TODO: identifier?
+    // TODO: isntruction
 }
 
 impl<'a> Token<'a> {
     fn new(value: &'a str, span: Span) -> Self {
         match value {
-            // NOTE: Comment created by this method wil return as `Unknown` lexemes.
-            // Since comment should stop parsing and return the end of the line as a comment, the method `new_comment` should be used instead
+            _ if value.starts_with(HEX_CONSTANT_PREFIX) => {
+                let hex_value = &value[1..];
+                let Ok(hex_value) = u64::from_str_radix(hex_value, 16) else {
+                    // TODO: log some error?
+                    return Self::Unknown { value, span };
+                };
+
+                Self::Constant {
+                    value: hex_value as f64,
+                    span,
+                }
+            }
+            _ if value.chars().all(|c| c.is_ascii_digit() || c == '.') => {
+                let Ok(value) = value.parse::<f64>() else {
+                    // TODO: log some error?
+                    return Self::Unknown { value, span };
+                };
+
+                Self::Constant { value, span }
+            }
+            _ if value.starts_with(COMMENT_CHAR) => {
+                // TODO: warn log expliciting that this is most likely a fluke in the parsing fn that should have detected the comment character?
+                Self::Comment { span }
+            }
             _ => Self::Unknown { value, span },
         }
     }
 
+    #[inline(always)]
     fn new_comment(span: Span) -> Self {
         Self::Comment { span }
     }
@@ -141,6 +183,47 @@ mod tests {
                 },
             ];
             const INPUT: &str = "test# A comment";
+
+            let res = parse_tokens(INPUT);
+            assert_eq!(res, EXP);
+        }
+    }
+
+    #[cfg(test)]
+    mod constant {
+        use super::*;
+
+        #[test]
+        fn parse_decimal() {
+            const EXP: &[Token] = &[
+                Token::Unknown {
+                    value: "test",
+                    span: Span { start: 0, end: 4 },
+                },
+                Token::Constant {
+                    value: 1.23,
+                    span: Span { start: 5, end: 9 },
+                },
+            ];
+            const INPUT: &str = "test 1.23";
+
+            let res = parse_tokens(INPUT);
+            assert_eq!(res, EXP);
+        }
+
+        #[test]
+        fn parse_hex() {
+            const EXP: &[Token] = &[
+                Token::Unknown {
+                    value: "test",
+                    span: Span { start: 0, end: 4 },
+                },
+                Token::Constant {
+                    value: 291.,
+                    span: Span { start: 5, end: 9 },
+                },
+            ];
+            const INPUT: &str = "test $123";
 
             let res = parse_tokens(INPUT);
             assert_eq!(res, EXP);
