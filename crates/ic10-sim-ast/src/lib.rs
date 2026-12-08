@@ -60,6 +60,8 @@ pub fn parse_tokens<'a>(s: &'a str) -> Vec<Token<'a>> {
 /// Enumeration of valid token type represented by their string and their span in some program's line.
 #[derive(Debug, PartialEq)]
 pub enum Token<'a> {
+    /// A label.
+    Label { value: &'a str, span: Span },
     /// A numerical constant.
     ///
     /// Its value can hold a f64 value.
@@ -69,7 +71,6 @@ pub enum Token<'a> {
     /// Some unknown token.
     Unknown { value: &'a str, span: Span },
     // TODO: register
-    // TODO: label
     // TODO: device
     // TODO: identifier?
     // TODO: isntruction
@@ -78,6 +79,10 @@ pub enum Token<'a> {
 impl<'a> Token<'a> {
     fn new(value: &'a str, span: Span) -> Self {
         match value {
+            _ if value.ends_with(':') => {
+                let value = &value[..value.len() - 1];
+                Self::Label { value, span }
+            }
             _ if value.starts_with(HEX_CONSTANT_PREFIX) => {
                 let hex_value = &value[1..];
                 let Ok(hex_value) = u64::from_str_radix(hex_value, 16) else {
@@ -189,12 +194,11 @@ mod tests {
         }
     }
 
-    #[cfg(test)]
     mod constant {
         use super::*;
 
         #[test]
-        fn parse_decimal() {
+        fn decimal() {
             const EXP: &[Token] = &[
                 Token::Unknown {
                     value: "test",
@@ -212,7 +216,7 @@ mod tests {
         }
 
         #[test]
-        fn parse_hex() {
+        fn hex() {
             const EXP: &[Token] = &[
                 Token::Unknown {
                     value: "test",
@@ -224,6 +228,34 @@ mod tests {
                 },
             ];
             const INPUT: &str = "test $123";
+
+            let res = parse_tokens(INPUT);
+            assert_eq!(res, EXP);
+        }
+    }
+
+    mod label {
+        use super::*;
+
+        #[test]
+        fn label() {
+            const EXP: &[Token] = &[Token::Label {
+                value: "test",
+                span: Span { start: 0, end: 5 },
+            }];
+            const INPUT: &str = "test:";
+
+            let res = parse_tokens(INPUT);
+            assert_eq!(res, EXP);
+        }
+
+        #[test]
+        fn not_a_label() {
+            const EXP: &[Token] = &[Token::Unknown {
+                value: "test",
+                span: Span { start: 0, end: 4 },
+            }];
+            const INPUT: &str = "test";
 
             let res = parse_tokens(INPUT);
             assert_eq!(res, EXP);
